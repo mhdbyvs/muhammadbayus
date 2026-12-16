@@ -1,0 +1,129 @@
+const menuToggle = document.querySelector('.menu-toggle');
+const siteNav = document.getElementById('site-nav');
+const navLinks = [...siteNav.querySelectorAll('a')];
+
+function setMenuOpen(open) {
+  menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+}
+
+function updateCurrentLink() {
+  navLinks.forEach((link) => {
+    if (link.hash === window.location.hash) {
+      link.setAttribute('aria-current', 'location');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
+}
+
+menuToggle.addEventListener('click', () => {
+  setMenuOpen(menuToggle.getAttribute('aria-expanded') === 'false');
+});
+
+siteNav.addEventListener('click', (event) => {
+  const link = event.target.closest('a');
+  if (!link || menuToggle.getAttribute('aria-expanded') !== 'true') return;
+  setMenuOpen(false);
+  const destination = document.getElementById(link.hash.slice(1));
+  if (destination) {
+    destination.setAttribute('tabindex', '-1');
+    destination.focus({ preventScroll: true });
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || menuToggle.getAttribute('aria-expanded') !== 'true') return;
+  setMenuOpen(false);
+  menuToggle.focus();
+});
+
+document.addEventListener('click', (event) => {
+  if (!siteNav.contains(event.target) && !menuToggle.contains(event.target)) setMenuOpen(false);
+});
+
+window.matchMedia('(max-width: 870px)').addEventListener('change', () => setMenuOpen(false));
+window.addEventListener('hashchange', updateCurrentLink);
+updateCurrentLink();
+menuToggle.hidden = false;
+document.documentElement.classList.add('enhanced');
+
+const pdfTrigger = document.getElementById('pdf-trigger');
+const pdfDialog = document.getElementById('pdf-dialog');
+const pdfFrame = document.getElementById('portfolio-frame');
+const projectDialog = document.getElementById('project-dialog');
+const projectCategory = document.getElementById('project-category');
+const projectTitle = document.getElementById('project-title');
+const projectDetails = document.getElementById('project-details');
+
+function enableBackdropClose(dialog) {
+  let pointerStartedOnBackdrop = false;
+  dialog.addEventListener('pointerdown', (event) => {
+    pointerStartedOnBackdrop = event.target === dialog;
+  });
+  dialog.addEventListener('click', (event) => {
+    if (pointerStartedOnBackdrop && event.target === dialog) dialog.close();
+    pointerStartedOnBackdrop = false;
+  });
+}
+
+if (typeof pdfDialog.showModal === 'function') {
+  pdfTrigger.setAttribute('aria-haspopup', 'dialog');
+  pdfTrigger.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!pdfFrame.hasAttribute('src')) {
+      const preview = new URL(pdfTrigger.href);
+      preview.pathname = preview.pathname.replace(/\/view$/, '/preview');
+      pdfFrame.src = preview.href;
+    }
+    pdfDialog.showModal();
+  });
+  enableBackdropClose(pdfDialog);
+  enableBackdropClose(projectDialog);
+
+  document.querySelectorAll('.project-trigger').forEach((button) => {
+    const content = button.closest('.project-content');
+    button.addEventListener('click', () => {
+      projectCategory.textContent = content.querySelector('.project-category').textContent;
+      projectTitle.textContent = content.querySelector('h3').textContent;
+      projectDetails.replaceChildren(
+        content.querySelector('template').content.cloneNode(true),
+        content.querySelector('.tags').cloneNode(true),
+      );
+      projectDialog.showModal();
+    });
+    button.hidden = false;
+  });
+}
+
+const emailAddress = document.getElementById('email-address');
+const copyEmail = document.getElementById('copy-email');
+const toast = document.getElementById('toast');
+let toastTimeout;
+
+function showToast(message, error = false) {
+  toast.querySelector('span').textContent = message;
+  toast.classList.toggle('is-error', error);
+  toast.classList.add('is-visible');
+  window.clearTimeout(toastTimeout);
+  toastTimeout = window.setTimeout(() => {
+    toast.classList.remove('is-visible');
+    toast.querySelector('span').textContent = '';
+  }, 4300);
+}
+
+copyEmail.hidden = false;
+copyEmail.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(emailAddress.textContent.trim());
+    showToast('Email address copied.');
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(emailAddress);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    showToast('Couldn’t copy automatically. Copy the selected email address.', true);
+  }
+});
